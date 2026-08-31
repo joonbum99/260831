@@ -1,29 +1,16 @@
 # =====================================================================
-# This repo is shared on GitHub for the ①ESP32 and ④web modules ONLY.
-# ②rpi5/ and ③cloud/ are a local reference implementation the teammate
-# owning those modules is replacing with their own — excluded below so
-# they never get committed. See INTEGRATION.md for the contract their
-# replacement needs to satisfy (what ESP32 sends it, what it must send web/).
-#
-# Local-only dev tooling (assumes the excluded rpi5/ is present, so it's
-# useless to a fresh clone that only has esp32/+web/) is excluded too —
-# see SETUP.md for what a teammate actually needs after cloning.
+# Repo layout: esp32/ (카메라), Backend/ (모델 영상검출), Database/ (Supabase
+# 저장), web/ (실시간 대시보드) — 4개 폴더 모두 이 저장소에 포함되어 커밋된다.
+# 아래는 각 폴더의 비밀 값/빌드 산출물/의존성만 제외하는 규칙이다.
 # All patterns below are anchored to the repo root (leading "/") so they
 # never accidentally match a same-named path nested inside esp32/ or web/
-# (e.g. esp32/scripts/ must NOT be excluded by the root /scripts/ rule).
+# (e.g. esp32/scripts/ must NOT be excluded by a root /scripts/ rule).
 # =====================================================================
-/rpi5/
-/cloud/
 /run.bat
 /test.bat
 /stop.bat
-/scripts/
 /HOW_TO_RUN.md
 /PORTING_CHECKLIST.md
-
-# Repo scope kept minimal: only esp32/, web/, and the two teammate-facing
-# setup docs (SETUP.md, INTEGRATION.md) go to GitHub. These are local-only.
-/README.md
 /DESIGN.md
 /claude_code_prompt.md
 /docs/
@@ -35,22 +22,43 @@ esp32/lib/
 # script against) — also shouldn't be committed, same reason.
 /*.zip
 
-# Python (kept in case rpi5/cloud exclusion above is ever lifted)
+# --- 비밀 값 / 환경설정 (Backend, Database 공용 docker-compose가 루트에서 읽음) ---
+/.env
+web/.env
+
+# --- 모델 가중치 (용량이 크고 개인/팀 배포마다 다름) ---
+/Backend/best.pt
+/Backend/best.onnx
+/Backend/inference/model/*.onnx
+!/Backend/inference/model/.gitkeep
+
+# --- 샘플/테스트 산출물 ---
+/Backend/samples/*.jpg
+/Backend/samples/*.jpeg
+/Backend/samples/*.png
+!/Backend/samples/.gitkeep
+
+# Python
 __pycache__/
 *.pyc
+.pytest_cache/
 .venv/
 venv/
+.venv_run/
+.cache/
+
+# 로그
+*.log
 
 # Node / Next.js
 node_modules/
 .next/
-web/.env
-
-# Per-user secrets (Wi-Fi, ...) — copy from the matching .example
-esp32/include/config.h
 
 # ESP32 / PlatformIO
 esp32/.pio/
+
+# Per-user secrets (Wi-Fi, ...) — copy from the matching .example
+esp32/include/config.h
 
 # Misc
 .DS_Store

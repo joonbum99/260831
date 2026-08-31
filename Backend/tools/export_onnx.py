@@ -95,14 +95,14 @@ def main() -> None:
             print(f"[ERROR] 지정한 weights 파일을 찾을 수 없습니다: {weights_path}")
             sys.exit(1)
     else:
-        # rpi_backend/tools/export_onnx.py 기준으로 workspace 루트를 계산한다.
+        # Backend/tools/export_onnx.py 기준으로 workspace 루트를 계산한다.
         workspace_root = Path(__file__).resolve().parents[2]
         print(f"[INFO] --weights 미지정: {workspace_root} 아래에서 best.pt를 탐색합니다...")
         found = find_best_pt(workspace_root)
         if found is None:
             print(
                 "[ERROR] best.pt를 찾을 수 없습니다.\n"
-                "        rpi_backend/README.md STEP 1 안내에 따라 best.pt를 준비한 뒤 다시 실행하세요.\n"
+                "        Backend/README.md STEP 1 안내에 따라 best.pt를 준비한 뒤 다시 실행하세요.\n"
                 "        예) python tools/export_onnx.py --weights C:\\path\\to\\best.pt "
                 "--output ./inference/model/best.onnx"
             )

@@ -106,8 +106,8 @@ Content-Type: multipart/form-data
 
 ## 참고
 
-- 이 계약대로 실제로 동작하는 참고 구현이 이 컴퓨터의 `rpi5/`, `cloud/` 폴더에 있습니다
-  (GitHub엔 안 올라가지만 로컬엔 남아있음) — 막히는 부분 있으면 그 코드를 참고하셔도 됩니다.
+- 이 계약대로 실제로 동작하는 구현이 이 저장소의 `Backend/`(receiver/inference),
+  `Database/`(cloud) 폴더에 있습니다 — 막히는 부분 있으면 그 코드를 참고하셔도 됩니다.
 - ESP32가 실제로 보내는 필드/타이밍의 근거 코드: `esp32/src/main.cpp`의
   `uploadDetection()`/`uploadDetectionWithRetry()`.
 - 웹이 기대하는 payload의 근거 코드: `web/server.js`(수신), `web/app/page.js` +

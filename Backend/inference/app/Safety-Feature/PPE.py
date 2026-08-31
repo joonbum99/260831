@@ -5,17 +5,30 @@ YOLO 모델의 detection 결과로부터 사람(Person)이 감지되었는지를
 - 사람이 감지되지 않으면: "이상없음" (판정 자체를 하지 않음 — 방치된 안전모/조끼 물체로 오판정 방지)
 - 사람이 감지됐고 안전모/안전조끼를 모두 착용: "착용"
 - 사람이 감지됐지만 하나라도 미착용: "미착용" (이 경우만 Supabase로 전달됨)
+
+이 파일은 Safety-Feature 폴더의 나머지 세 모듈(Danger_zone/Operation/Collapse)과
+같은 YOLO 추론 결과(raw detections)를 공유해서 쓸 수 있도록, detect()가 반환하는
+"detections"에 PPE와 무관한 class(사람/설비 등)도 전부 포함시킨다 — ESP32 한 대가
+찍은 이미지 한 장, 추론 한 번으로 네 가지 안전 기능을 모두 판정하기 위함이다.
 """
 import logging
+import sys
 import time
+from pathlib import Path
 from typing import Optional
 
 import cv2
 import numpy as np
 
-from .config import settings
-from .postprocess import decode_image, preprocess, postprocess
-from .yolo_onnx import YoloOnnxModel
+# Safety-Feature는 하이픈이 포함돼 있어 `from .. import`로 패키지 취급할 수 없으므로,
+# app/ 디렉터리를 sys.path에 직접 추가해 config/postprocess/yolo_onnx를 가져온다.
+_APP_DIR = str(Path(__file__).resolve().parent.parent)
+if _APP_DIR not in sys.path:
+    sys.path.insert(0, _APP_DIR)
+
+from config import settings
+from postprocess import decode_image, preprocess, postprocess
+from yolo_onnx import YoloOnnxModel
 
 logger = logging.getLogger("inference")
 
@@ -43,6 +56,47 @@ def determine_status(has_person: bool, violation_types: set[str]) -> str:
     if violation_types:
         return STATUS_VIOLATION
     return STATUS_COMPLIANT
+
+
+def draw_boxes(image: np.ndarray, boxes: list[dict]) -> bytes:
+    """
+    공용 bbox 오버레이 함수. Safety-Feature의 다른 모듈(Danger_zone/Operation/Collapse)도
+    자신만의 알람 이미지를 만들 때 이 함수를 그대로 재사용한다.
+
+    boxes 각 항목: {"bbox": {x1,y1,x2,y2}, "label": str, "color": (B,G,R)}
+    """
+    annotated = image.copy()
+    for box in boxes:
+        bbox = box["bbox"]
+        x1, y1, x2, y2 = bbox["x1"], bbox["y1"], bbox["x2"], bbox["y2"]
+        color = box.get("color", (0, 0, 255))
+        label = box.get("label", "")
+
+        cv2.rectangle(annotated, (x1, y1), (x2, y2), color, 2)
+        if label:
+            (text_w, text_h), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.6, 2)
+            label_y = max(y1, text_h + 8)
+            cv2.rectangle(
+                annotated,
+                (x1, label_y - text_h - 8),
+                (x1 + text_w + 4, label_y),
+                color,
+                -1,
+            )
+            cv2.putText(
+                annotated,
+                label,
+                (x1 + 2, label_y - 4),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.6,
+                (255, 255, 255),
+                2,
+            )
+
+    success, buffer = cv2.imencode(".jpg", annotated)
+    if not success:
+        raise RuntimeError("알람 이미지 인코딩에 실패했습니다.")
+    return buffer.tobytes()
 
 
 class PPEDetector:
@@ -113,27 +167,35 @@ class PPEDetector:
         detections: list[dict] = []
         violation_types: set[str] = set()
         has_person = False
+        best_violation_det: Optional[dict] = None
+        best_person_det: Optional[dict] = None
 
         for det in raw_detections:
             class_name = self.model.class_names.get(det.class_id, f"class_{det.class_id}")
             violation_type = self._classify(class_name)
-            if self._is_person(class_name):
+            is_person = self._is_person(class_name)
+            if is_person:
                 has_person = True
-            detections.append(
-                {
-                    "class_name": class_name,
-                    "violation_type": violation_type,
-                    "confidence": round(det.confidence, 4),
-                    "bbox": {
-                        "x1": round(det.x1),
-                        "y1": round(det.y1),
-                        "x2": round(det.x2),
-                        "y2": round(det.y2),
-                    },
-                }
-            )
+
+            det_dict = {
+                "class_name": class_name,
+                "violation_type": violation_type,
+                "confidence": round(det.confidence, 4),
+                "bbox": {
+                    "x1": round(det.x1),
+                    "y1": round(det.y1),
+                    "x2": round(det.x2),
+                    "y2": round(det.y2),
+                },
+            }
+            detections.append(det_dict)
+
             if violation_type:
                 violation_types.add(violation_type)
+                if best_violation_det is None or det_dict["confidence"] > best_violation_det["confidence"]:
+                    best_violation_det = det_dict
+            if is_person and (best_person_det is None or det_dict["confidence"] > best_person_det["confidence"]):
+                best_person_det = det_dict
 
         status = determine_status(has_person, violation_types)
         violation = status == STATUS_VIOLATION
@@ -149,49 +211,44 @@ class PPEDetector:
         if violation:
             annotated_image = self._draw_violation_boxes(image, detections)
 
+        # 웹 대시보드로 relay할 대표 confidence/bbox 하나를 고른다.
+        # VIOLATION이면 미착용 detection 중 최고 confidence, COMPLIANT면 사람 detection 중 최고
+        # confidence를 사용한다. NO_PERSON은 근거로 삼을 detection이 없으므로 None
+        # (호출부가 ESP32 자체의 사람 감지 confidence로 대체해야 함).
+        representative = best_violation_det if status == STATUS_VIOLATION else best_person_det
+        display_confidence = representative["confidence"] if representative else None
+        display_bbox = representative["bbox"] if representative else None
+
+        image_height, image_width = image.shape[:2]
+
         return {
             "ppe_status": status,
             "violation": violation,
             "violation_types": sorted(violation_types),
             "detections": detections,
             "annotated_image": annotated_image,
+            "display_confidence": display_confidence,
+            "display_bbox": display_bbox,
+            "image_width": image_width,
+            "image_height": image_height,
+            # 위험구역/설비접근/쓰러짐 알람 전용 이미지를 다시 decode하지 않고 그릴 수 있도록
+            # 원본 디코딩 이미지도 함께 반환한다 (JSON 응답에는 포함시키지 않음).
+            "image": image,
         }
 
     @staticmethod
     def _draw_violation_boxes(image: np.ndarray, detections: list[dict]) -> bytes:
         """미착용으로 판정된 detection에 한해 bbox와 class/confidence 라벨을 그린다."""
-        annotated = image.copy()
-        for det in detections:
-            if det["violation_type"] is None:
-                continue
-            bbox = det["bbox"]
-            x1, y1, x2, y2 = bbox["x1"], bbox["y1"], bbox["x2"], bbox["y2"]
-            label = f"{det['class_name'].upper()} {det['confidence']:.2f}"
-
-            cv2.rectangle(annotated, (x1, y1), (x2, y2), (0, 0, 255), 2)
-            (text_w, text_h), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.6, 2)
-            label_y = max(y1, text_h + 8)
-            cv2.rectangle(
-                annotated,
-                (x1, label_y - text_h - 8),
-                (x1 + text_w + 4, label_y),
-                (0, 0, 255),
-                -1,
-            )
-            cv2.putText(
-                annotated,
-                label,
-                (x1 + 2, label_y - 4),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.6,
-                (255, 255, 255),
-                2,
-            )
-
-        success, buffer = cv2.imencode(".jpg", annotated)
-        if not success:
-            raise RuntimeError("위반 이미지 인코딩에 실패했습니다.")
-        return buffer.tobytes()
+        boxes = [
+            {
+                "bbox": det["bbox"],
+                "label": f"{det['class_name'].upper()} {det['confidence']:.2f}",
+                "color": (0, 0, 255),
+            }
+            for det in detections
+            if det["violation_type"] is not None
+        ]
+        return draw_boxes(image, boxes)
 
 
 class CooldownTracker:

@@ -1,7 +1,8 @@
 # 데이터 흐름: ESP32 -> receiver:8000 -> inference:8001 -> (violation일 때만) cloud:8002 -> Supabase
+#            inference는 판별마다 web(기본 :4000)으로도 실시간 이벤트를 push한다.
 services:
   receiver:
-    build: ./receiver
+    build: ./Backend/receiver
     ports:
       - "8000:8000"
     environment:
@@ -13,7 +14,7 @@ services:
     restart: unless-stopped
 
   inference:
-    build: ./inference
+    build: ./Backend/inference
     expose:
       - "8001"
     environment:
@@ -25,19 +26,26 @@ services:
       PERSON_CLASSES: ${PERSON_CLASSES:-Person,person}
       EVENT_COOLDOWN_SEC: ${EVENT_COOLDOWN_SEC:-5}
       CLOUD_URL: ${CLOUD_URL:-http://cloud:8002}
+      # 컨테이너 안에서는 "localhost"가 컨테이너 자신을 가리키므로 host.docker.internal을
+      # 기본값으로 쓴다 (아래 extra_hosts로 활성화). web이 다른 PC에서 뜬다면 그 PC의
+      # 실제 LAN IP로 덮어써야 한다 (.env의 WEB_BASE_URL).
+      WEB_BASE_URL: ${WEB_BASE_URL:-http://host.docker.internal:4000}
       MODEL_NAME: ${MODEL_NAME:-PPE-YOLO}
       MODEL_VERSION: ${MODEL_VERSION:-1.0}
     env_file:
       - .env
     volumes:
       # best.onnx는 별도로 생성해야 하며 이미지에는 포함하지 않는다 (용량/보안).
-      - ./inference/model:/app/model
+      - ./Backend/inference/model:/app/model
+    extra_hosts:
+      # host.docker.internal이 Linux(라즈베리파이 포함)에서도 동작하도록 명시적으로 추가.
+      - "host.docker.internal:host-gateway"
     depends_on:
       - cloud
     restart: unless-stopped
 
   cloud:
-    build: ./cloud
+    build: ./Database/cloud
     expose:
       - "8002"
     environment:

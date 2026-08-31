@@ -34,6 +34,14 @@ class SupabaseUploader:
         now = datetime.now(timezone.utc)
         return f"{now:%Y}/{now:%m}/{now:%d}/{uuid.uuid4()}.jpg"
 
+    @staticmethod
+    def _build_public_url(storage_path: str) -> str:
+        """
+        웹 대시보드는 image_url을 <img src>에 그대로 꽂아 쓰므로(서명 URL 발급 로직 없음)
+        SUPABASE_BUCKET은 반드시 Public으로 설정해야 한다 (README STEP 5 참고).
+        """
+        return f"{settings.SUPABASE_URL}/storage/v1/object/public/{settings.SUPABASE_BUCKET}/{storage_path}"
+
     def upload_violation(self, image_bytes: bytes, record: dict) -> dict:
         """
         1. Storage에 이미지 업로드
@@ -63,4 +71,4 @@ class SupabaseUploader:
             raise RuntimeError(f"DB insert 실패: {exc}") from exc
 
         logger.info("DB record inserted")
-        return {"image_path": storage_path}
+        return {"image_path": storage_path, "image_url": self._build_public_url(storage_path)}

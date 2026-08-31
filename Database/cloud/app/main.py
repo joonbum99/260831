@@ -76,4 +76,4 @@ async def create_violation(
         logger.error("Supabase 업로드 실패: %s", exc)
         return JSONResponse(status_code=502, content={"status": "error", "message": str(exc)})
 
-    return {"status": "ok", "image_path": result["image_path"]}
+    return {"status": "ok", "image_path": result["image_path"], "image_url": result["image_url"]}
