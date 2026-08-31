@@ -14,19 +14,6 @@ def _split_env_list(raw: str) -> list[str]:
     return [item.strip() for item in raw.split(",") if item.strip()]
 
 
-def _parse_json_list(raw: str) -> list[dict]:
-    """JSON 배열 형태의 환경변수 값을 파싱한다. 비어있거나 잘못된 값이면 빈 리스트를 반환한다."""
-    if not raw:
-        return []
-    try:
-        import json
-
-        parsed = json.loads(raw)
-    except json.JSONDecodeError:
-        return []
-    return parsed if isinstance(parsed, list) else []
-
-
 class Settings:
     MODEL_PATH: str = os.getenv("MODEL_PATH", "/app/model/best.onnx")
 
@@ -65,9 +52,12 @@ class Settings:
     MODEL_VERSION: str = os.getenv("MODEL_VERSION", "1.0")
 
     # --- Safety-Feature/Danger_zone.py: 위험구역 출입 감지 ---
-    # 카메라가 고정 설치된다는 전제로, 화면 픽셀 좌표 폴리곤을 미리 등록해 둔다.
-    # 예: [{"name":"화학품 보관소","polygon":[[0,300],[640,300],[640,480],[0,480]]}]
-    DANGER_ZONES: list[dict] = _parse_json_list(os.getenv("DANGER_ZONES_JSON", "[]"))
+    # 카메라 각도가 고정되지 않으므로(화면 좌표 캘리브레이션 불가), 위험구역 팻말/표지판
+    # 자체를 모델이 학습한 별도 class로 매 프레임 인식하고, 그 팻말 bbox 주변에 사람이
+    # 접근하면 출입으로 판정한다 (아래 Operation.py의 가동설비 접근 판정과 동일한 방식).
+    # 팻말 class를 학습하지 않았다면 비워두면 된다(비활성화) — Backend/README.md 참고.
+    DANGER_PANEL_CLASSES: list[str] = _split_env_list(os.getenv("DANGER_PANEL_CLASSES", ""))
+    DANGER_PANEL_PROXIMITY_MARGIN_PX: int = int(os.getenv("DANGER_PANEL_PROXIMITY_MARGIN_PX", "60"))
 
     # --- Safety-Feature/Operation.py: 가동설비 접근 감지 ---
     MACHINERY_CLASSES: list[str] = _split_env_list(os.getenv("MACHINERY_CLASSES", "machinery,vehicle"))
