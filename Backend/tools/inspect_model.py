@@ -6,7 +6,7 @@ YOLO 모델(best.pt 또는 best.onnx)의 class 목록을 확인하는 도구.
 
 실행 예시:
     python tools/inspect_model.py --weights ./best.pt
-    python tools/inspect_model.py --weights ./inference/model/best.onnx
+    python tools/inspect_model.py --weights ./model/best.onnx
 """
 import argparse
 import ast

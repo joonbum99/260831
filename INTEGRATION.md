@@ -106,7 +106,7 @@ Content-Type: multipart/form-data
 
 ## 참고
 
-- 이 계약대로 실제로 동작하는 구현이 이 저장소의 `Backend/`(receiver/inference),
+- 이 계약대로 실제로 동작하는 구현이 이 저장소의 `Backend/`(검출서버),
   `Database/`(cloud) 폴더에 있습니다 — 막히는 부분 있으면 그 코드를 참고하셔도 됩니다.
 - ESP32가 실제로 보내는 필드/타이밍의 근거 코드: `esp32/src/main.cpp`의
   `uploadDetection()`/`uploadDetectionWithRetry()`.

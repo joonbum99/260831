@@ -29,8 +29,8 @@ web/.env
 # --- 모델 가중치 (용량이 크고 개인/팀 배포마다 다름) ---
 /Backend/best.pt
 /Backend/best.onnx
-/Backend/inference/model/*.onnx
-!/Backend/inference/model/.gitkeep
+/Backend/model/*.onnx
+!/Backend/model/.gitkeep
 
 # --- 샘플/테스트 산출물 ---
 /Backend/samples/*.jpg
@@ -47,8 +47,14 @@ venv/
 .venv_run/
 .cache/
 
-# 로그
+# 로그 (logs/receiver/, logs/inference/, logs/cloud/ 아래 .gitkeep만 커밋한다)
 *.log
+
+# Coverage / CI 산출물
+.coverage
+.coverage.*
+htmlcov/
+report.xml
 
 # Node / Next.js
 node_modules/

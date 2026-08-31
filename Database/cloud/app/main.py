@@ -6,6 +6,9 @@ inference 서비스가 violation=true 로 판정한 이벤트에 대해서만 �
 """
 import json
 import logging
+import time
+from contextlib import asynccontextmanager
+from typing import Optional
 
 from fastapi import FastAPI, File, Form, UploadFile
 from fastapi.responses import JSONResponse
@@ -13,18 +16,44 @@ from fastapi.responses import JSONResponse
 from .config import settings
 from .supabase_client import SupabaseUploader
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+from Quality.performance import build_health_response, MemoryMonitor
+from Quality.logger import setup_logging
+
+setup_logging("cloud")
 logger = logging.getLogger("cloud")
 
-app = FastAPI(title="PPE Detection Cloud Uploader")
-
 _uploader = SupabaseUploader()
+_memory_monitor = MemoryMonitor(
+    "cloud",
+    interval_sec=settings.MEMORY_CHECK_INTERVAL_SEC,
+    warning_threshold_mb=settings.MEMORY_WARNING_MB,
+)
+_last_upload_at: Optional[float] = None
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    logger.info("Cloud 서비스 시작")
+    _memory_monitor.start()
+    yield
+    await _memory_monitor.stop()
+    logger.info("Application shutdown completed.")
+
+
+app = FastAPI(title="PPE Detection Cloud Uploader", lifespan=lifespan)
 
 
 @app.get("/health")
 async def health():
     status = "healthy" if _uploader.client is not None else "degraded"
-    return {"status": status}
+    extra = build_health_response(
+        dependency_ok=_uploader.client is not None,
+        dependency_message="" if _uploader.client is not None else "Supabase 클라이언트가 설정되지 않았습니다.",
+        memory_mb=_memory_monitor.last_rss_mb,
+        memory_warning_mb=settings.MEMORY_WARNING_MB,
+        last_activity_at=_last_upload_at,
+    )
+    return {"status": status, **extra}
 
 
 @app.post("/internal/violations")
@@ -40,8 +69,8 @@ async def create_violation(
 ):
     try:
         image_bytes = await image.read()
-    except Exception as exc:  # noqa: BLE001
-        logger.error("이미지 읽기 실패: %s", exc)
+    except Exception:  # noqa: BLE001
+        logger.exception("이미지 읽기 실패")
         return JSONResponse(
             status_code=400, content={"status": "error", "message": "이미지를 읽을 수 없습니다."}
         )
@@ -73,7 +102,9 @@ async def create_violation(
     try:
         result = _uploader.upload_violation(image_bytes, record)
     except RuntimeError as exc:
-        logger.error("Supabase 업로드 실패: %s", exc)
+        logger.exception("Supabase 업로드 실패")
         return JSONResponse(status_code=502, content={"status": "error", "message": str(exc)})
 
+    global _last_upload_at
+    _last_upload_at = time.time()
     return {"status": "ok", "image_path": result["image_path"], "image_url": result["image_url"]}

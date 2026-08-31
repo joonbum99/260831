@@ -6,9 +6,9 @@ Backend가 ESP32/웹과 어떻게 연결되는지는 [`../Backend/INTEGRATION.md
 
 ---
 
-## 1. Backend/inference → cloud (`POST /internal/violations`)
+## 1. Backend → cloud (`POST /internal/violations`)
 
-내부 전용 API로, `Backend/inference`가 보호구/위험구역/가동설비접근/쓰러짐 중 하나라도
+내부 전용 API로, `Backend`가 보호구/위험구역/가동설비접근/쓰러짐 중 하나라도
 violation으로 판정하고 cooldown 중이 아닐 때만 호출한다 (정상 이미지는 이 서비스로 전달되지 않음).
 
 ```

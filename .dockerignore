@@ -1,0 +1,41 @@
+# 빌드 컨텍스트가 저장소 루트라서(docker-compose.yml/각 Dockerfile 참고), 여기서
+# 제외하지 않으면 아래 큰 폴더들이 매 빌드마다 tar로 묶여 컨테이너로 전송된다.
+.git/
+.claude/
+
+# Node / Next.js (web/)
+web/node_modules/
+web/.next/
+
+# ESP32 / PlatformIO
+esp32/.pio/
+esp32/lib/
+
+# Python 가상환경 / 캐시 (레거시 rpi_backend/ 포함)
+**/.venv/
+**/venv/
+**/.venv_run/
+**/__pycache__/
+**/*.pyc
+**/.pytest_cache/
+**/.cache/
+rpi_backend/
+
+# 루트에 남아있을 수 있는 원본/여분 가중치 파일 — 어떤 Dockerfile도 참조하지 않는다
+# (실제 서빙용 가중치는 Backend/model/best.onnx, 이건 COPY 대상이라 제외하지 않음)
+Backend/best.pt
+Backend/best.onnx
+
+# 개발용 CLI 도구/테스트 — 이미지에는 필요 없음
+Backend/tools/
+Backend/tests/
+Database/tests/
+tests/
+
+# 로그 / 로컬 산출물
+logs/
+htmlcov/
+report.xml
+
+# 문서
+*.md

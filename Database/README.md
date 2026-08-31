@@ -1,6 +1,6 @@
 # Database — 검출 이미지의 Supabase 저장
 
-`Backend/inference`가 violation(위반)으로 판정한 이벤트에 대해서만 호출되는 `cloud`
+`Backend`가 violation(위반)으로 판정한 이벤트에 대해서만 호출되는 `cloud`
 서비스다. 이미지와 detection 메타데이터를 Supabase Storage/DB에 영구 보관한다.
 정상(위반 없음) 이미지는 이 서비스로 전달되지 않는다.
 
@@ -68,4 +68,4 @@ pytest Database/tests -v
 
 `Database/cloud`는 저장소 루트의 `docker-compose.yml`에 포함된 `cloud` 서비스로 실행된다
 (단독 실행용 compose 파일은 없음). 실행 방법은 저장소 루트 `README.md`와
-`Backend/README.md` STEP 5 참고.
+`Backend/README.md` STEP 4 참고.

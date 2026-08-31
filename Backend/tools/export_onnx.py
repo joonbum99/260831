@@ -2,11 +2,11 @@
 best.pt (Ultralytics YOLO PyTorch 가중치) -> best.onnx 변환 도구.
 
 이 스크립트에서만 ultralytics/torch 사용을 허용한다.
-Raspberry Pi에서 실제로 구동되는 inference 컨테이너에는 torch를 설치하지 않는다
+Raspberry Pi에서 실제로 구동되는 backend 컨테이너에는 torch를 설치하지 않는다
 (무겁고, Raspberry Pi 5에서는 onnxruntime만으로 충분히 빠르게 추론 가능하기 때문).
 
 Windows(VSCode) 실행 예시:
-    python tools/export_onnx.py --weights ./best.pt --output ./inference/model/best.onnx
+    python tools/export_onnx.py --weights ./best.pt --output ./model/best.onnx
 """
 import argparse
 import shutil
@@ -71,7 +71,7 @@ def main() -> None:
     parser.add_argument(
         "--output",
         type=str,
-        default="./inference/model/best.onnx",
+        default="./model/best.onnx",
         help="변환 결과를 저장할 경로",
     )
     parser.add_argument("--imgsz", type=int, default=640)
@@ -104,7 +104,7 @@ def main() -> None:
                 "[ERROR] best.pt를 찾을 수 없습니다.\n"
                 "        Backend/README.md STEP 1 안내에 따라 best.pt를 준비한 뒤 다시 실행하세요.\n"
                 "        예) python tools/export_onnx.py --weights C:\\path\\to\\best.pt "
-                "--output ./inference/model/best.onnx"
+                "--output ./model/best.onnx"
             )
             sys.exit(1)
         weights_path = found

@@ -1,0 +1,8 @@
+[tool.pytest.ini_options]
+testpaths = ["Backend/tests", "Database/tests", "tests"]
+addopts = "-v"
+
+[tool.coverage.run]
+branch = true
+relative_files = true
+omit = ["*/tests/*", "*/tools/*"]

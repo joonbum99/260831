@@ -1,14 +1,14 @@
 """
 라즈베리파이/ESP32 하드웨어 없이 PC 웹캠으로 전체 파이프라인을 테스트하기 위한 도구.
 
-PC 웹캠에서 프레임을 주기적으로 캡처해 receiver의 /api/v1/detect로 그대로
+PC 웹캠에서 프레임을 주기적으로 캡처해 backend의 /api/v1/detect로 그대로
 POST한다 (ESP32가 보내는 것과 동일한 multipart 필드: image, device_id,
 timestamp, confidence). 실제 판정 결과는 웹 대시보드(http://localhost:4000)에서
 실시간으로 확인한다.
 
 실행 예시:
     python tools/webcam_simulator.py
-    python tools/webcam_simulator.py --receiver-url http://localhost:8000 --interval 2 --camera 0
+    python tools/webcam_simulator.py --backend-url http://localhost:8000 --interval 2 --camera 0
 """
 import argparse
 import time
@@ -20,7 +20,7 @@ import httpx
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--receiver-url", default="http://localhost:8000")
+    parser.add_argument("--backend-url", default="http://localhost:8000")
     parser.add_argument("--device-id", default="webcam-test")
     parser.add_argument("--camera", type=int, default=0, help="cv2.VideoCapture 인덱스")
     parser.add_argument("--interval", type=float, default=2.0, help="캡처 주기(초)")
@@ -30,7 +30,7 @@ def main() -> None:
     if not cap.isOpened():
         raise SystemExit(f"카메라(index={args.camera})를 열 수 없습니다.")
 
-    print(f"[webcam_simulator] {args.receiver_url}/api/v1/detect 로 {args.interval}초마다 전송 시작 (Ctrl+C로 종료)")
+    print(f"[webcam_simulator] {args.backend_url}/api/v1/detect 로 {args.interval}초마다 전송 시작 (Ctrl+C로 종료)")
 
     client = httpx.Client(timeout=10)
     try:
@@ -55,7 +55,7 @@ def main() -> None:
                 "confidence": "0.95",
             }
             try:
-                response = client.post(f"{args.receiver_url}/api/v1/detect", data=data, files=files)
+                response = client.post(f"{args.backend_url}/api/v1/detect", data=data, files=files)
                 response.raise_for_status()
                 print(f"[webcam_simulator] {timestamp} 전송 완료 -> {response.json()}")
             except httpx.HTTPError as exc:

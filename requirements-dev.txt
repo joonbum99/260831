@@ -1,0 +1,5 @@
+# 개발/CI 전용 의존성 — 어떤 서비스의 Dockerfile에도 포함되지 않는다.
+# 운영 이미지에 필요한 패키지는 각 서비스의 requirements.txt(Backend, Database/cloud)를 참고한다.
+pytest==8.3.2
+pytest-mock==3.14.0
+pytest-cov==5.0.0
